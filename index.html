@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Garantili Tokatlama Oyunu</title>
+    <style>
+        :root {
+            --primary: #ff4757;
+            --bg: #2f3542;
+            --text: #dfe4ea;
+        }
+
+        body {
+            font-family: 'Arial Black', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        h1 { margin-bottom: 10px; text-shadow: 2px 2px 0 #000; text-align: center;}
+
+        .score-board {
+            font-size: 30px;
+            background: rgba(0,0,0,0.5);
+            padding: 10px 30px;
+            border-radius: 30px;
+            border: 2px solid var(--primary);
+            margin-bottom: 20px;
+            box-shadow: 0 0 15px var(--primary);
+        }
+
+        /* --- OYUN ALANI --- */
+        .game-area {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin-bottom: 20px;
+        }
+
+        .face-container {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 8px solid #333;
+            overflow: hidden; /* Dairenin dışına taşanları gizle */
+            position: relative;
+            background: #7f8c8d;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            cursor: pointer;
+            z-index: 1;
+        }
+
+        /* Resim Ayarlaması */
+        #target-img {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(1); /* Başlangıç konumu */
+            transform-origin: center;
+            pointer-events: none; /* Resme tıklanmasın, kapsayıcıya tıklansın */
+            min-width: 100%;
+            min-height: 100%;
+        }
+
+        /* Efektler */
+        .hit-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            font-size: 60px;
+            color: yellow;
+            -webkit-text-stroke: 2px red;
+            z-index: 10;
+            pointer-events: none;
+            font-weight: 900;
+        }
+
+        .weapon {
+            position: absolute;
+            font-size: 100px;
+            opacity: 0;
+            z-index: 5;
+            pointer-events: none;
+            transition: transform 0.1s;
+        }
+        #hand { right: -50px; bottom: -20px; }
+        #foot { bottom: -100px; left: 30%; }
+        #spit { top: -50px; left: 40%; font-size: 50px; }
+
+        /* Tükürük Lekesi */
+        .stain {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: rgba(173, 255, 47, 0.7);
+            border-radius: 50%;
+            filter: blur(4px);
+            z-index: 4;
+            display: none;
+        }
+
+        /* --- KONTROLLER --- */
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+            color: white;
+            transition: transform 0.1s;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.3);
+        }
+        button:active { transform: translateY(4px); box-shadow: none; }
+
+        .btn-slap { background: #ff9f43; }
+        .btn-kick { background: #ee5253; }
+        .btn-spit { background: #0abde3; }
+
+        /* --- RESİM AYAR PANELİ --- */
+        .settings {
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 15px;
+            width: 300px;
+            text-align: center;
+        }
+
+        .slider-group {
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 14px;
+        }
+        input[type=range] { width: 70%; cursor: pointer; }
+        
+        .upload-btn {
+            background: #2ecc71;
+            display: inline-block;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        /* --- ANİMASYONLAR --- */
+        .shake { animation: shake 0.4s; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-15px) rotate(-5deg); }
+            75% { transform: translateX(15px) rotate(5deg); }
+        }
+
+        .pop-text { animation: pop 0.5s forwards; }
+        @keyframes pop {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+            50% { transform: translate(-50%, -50%) scale(1.5); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+        }
+
+        .kick-anim { animation: kickFly 0.4s; }
+        @keyframes kickFly {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.8) translateY(-30px) rotateX(30deg); filter: blur(2px); }
+            100% { transform: scale(1); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>Tokat Matik 3000</h1>
+    <div class="score-board">Skor: <span id="score">0</span></div>
+
+    <div class="game-area">
+        <div class="hit-text" id="hit-text">GÜM!</div>
+        
+        <div id="hand" class="weapon">🤚</div>
+        <div id="foot" class="weapon">🥾</div>
+        <div id="spit" class="weapon">💧</div>
+
+        <div class="face-container" id="head">
+            <img id="target-img" src="https://ui-avatars.com/api/?name=XXX&background=999&size=512" alt="Face">
+            <div id="stain" class="stain"></div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-slap" onclick="hit('slap')">👋 TOKAT</button>
+        <button class="btn-kick" onclick="hit('kick')">🦶 TEKME</button>
+        <button class="btn-spit" onclick="hit('spit')">💦 TÜKÜR</button>
+    </div>
+
+    <div class="settings">
+        <label class="upload-btn">
+            📷 FOTOĞRAF YÜKLE
+            <input type="file" hidden accept="image/*" onchange="loadImage(event)">
+        </label>
+        
+        <div class="slider-group">
+            <span>Büyüt:</span>
+            <input type="range" min="0.5" max="3" step="0.1" value="1" oninput="updateTransform()" id="scale">
+        </div>
+        <div class="slider-group">
+            <span>Sağ/Sol:</span>
+            <input type="range" min="-150" max="150" value="0" oninput="updateTransform()" id="posX">
+        </div>
+        <div class="slider-group">
+            <span>Yukarı/Aşağı:</span>
+            <input type="range" min="-150" max="150" value="0" oninput="updateTransform()" id="posY">
+        </div>
+        <p style="font-size:11px; color:#ccc; margin-top:5px;">Yüklediğin resmi çubuklarla daireye oturt!</p>
+    </div>
+
+    <script>
+        let score = 0;
+        const scoreEl = document.getElementById('score');
+        const head = document.getElementById('head');
+        const img = document.getElementById('target-img');
+        const hitText = document.getElementById('hit-text');
+
+        // Ayar Değişkenleri
+        let scale = 1, posX = 0, posY = 0;
+
+        // Resmi Konumlandırma
+        function updateTransform() {
+            scale = document.getElementById('scale').value;
+            posX = document.getElementById('posX').value;
+            posY = document.getElementById('posY').value;
+            
+            // Resmi hareket ettir
+            img.style.transform = `translate(calc(-50% + ${posX}px), calc(-50% + ${posY}px)) scale(${scale})`;
+        }
+
+        // Resim Yükleme
+        function loadImage(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    img.src = e.target.result;
+                    // Ayarları sıfırla
+                    document.getElementById('scale').value = 1;
+                    document.getElementById('posX').value = 0;
+                    document.getElementById('posY').value = 0;
+                    updateTransform();
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Vuruş Fonksiyonu
+        function hit(type) {
+            // Animasyon reset
+            head.classList.remove('shake', 'kick-anim');
+            hitText.classList.remove('pop-text');
+            void head.offsetWidth; // Reflow
+
+            // Ses Efekt Yazıları
+            const texts = ["ÇAT!", "PAT!", "GÜM!", "AHH!", "ŞLAK!"];
+            hitText.innerText = texts[Math.floor(Math.random() * texts.length)];
+            hitText.classList.add('pop-text');
+
+            if (type === 'slap') {
+                score += 1;
+                head.classList.add('shake');
+                animWeapon('hand', 'rotate(-45deg) scale(1.2) translate(-60px, -60px)');
+            } else if (type === 'kick') {
+                score += 10;
+                head.classList.add('kick-anim');
+                hitText.innerText = "KÜÜÜT!";
+                animWeapon('foot', 'translate(-50px, -150px) scale(1.2)');
+            } else if (type === 'spit') {
+                score += 5;
+                hitText.innerText = "PUH!";
+                animWeapon('spit', 'translate(0, 150px)', true);
+            }
+            scoreEl.innerText = score;
+        }
+
+        function animWeapon(id, transform, isSpit = false) {
+            const el = document.getElementById(id);
+            el.style.opacity = 1;
+            el.style.transform = transform;
+            
+            setTimeout(() => {
+                el.style.opacity = 0;
+                el.style.transform = 'none';
+                
+                if(isSpit) {
+                    const stain = document.getElementById('stain');
+                    stain.style.display = 'block';
+                    stain.style.top = Math.random() * 60 + 20 + '%';
+                    stain.style.left = Math.random() * 60 + 20 + '%';
+                    setTimeout(() => { stain.style.display = 'none'; }, 2000);
+                }
+            }, 300);
+        }
+    </script>
+</body>
+</html>
